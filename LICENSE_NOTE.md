@@ -1,0 +1,1 @@
+Example reports in `reports/` are generated from PTB-XL (Wagner P, et al. PTB-XL, a large publicly available electrocardiography dataset. Sci Data. 2020;7:154), available on PhysioNet under CC BY 4.0. Reference measurements come from PTB-XL+ (Strodthoff N, et al. Sci Data. 2023;10:279), also CC BY 4.0.

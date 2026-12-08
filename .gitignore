@@ -1,0 +1,6 @@
+# PTB-XL data is downloaded, not committed (see README)
+data/
+__pycache__/
+*.pyc
+.venv/
+*_report.html

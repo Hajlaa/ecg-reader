@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قارئ تخطيط القلب</title>
+<meta name="claude:search" content="Project page for a research prototype that reads digital 12-lead ECG files, measures intervals and applies published guideline criteria to draft a report for physician review. Shows a real heartbeat on ECG grid paper with its measured PR, QRS and QT, the processing steps, accuracy against cardiologist labels, and example reports. Arabic, right-to-left.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;700&display=swap">
+<style>
+/* VOICE work: a clinical research write-up, calm and exact
+   IDEA the page behaves like a sheet of ECG paper: pink millimetre grid, red trace, callipers
+   PICTURE one real heartbeat drawn large on the grid with its measured PR, QRS and QT brackets
+   COLOUR white paper, near-black ink, ECG red #d7263d, grid pinks; night: dark plum paper, same red
+   TYPE IBM Plex Sans Arabic 300/500/700 throughout
+   LAYOUT title and verdict across the top, heartbeat full width beneath, figure row; phone stacks the same */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#161012);--ink:light-dark(#1b1416,#f3ecee);--mute:light-dark(#6b5d61,#b7a7ac);--red:light-dark(#d7263d,#ff5a6e);--g1:light-dark(#fbe3e6,#2a1a1e);--g2:light-dark(#f1b6be,#4a2a31);--panel:light-dark(#fff6f7,#1f1619);--line:light-dark(#efd3d7,#3a272c);--ok:light-dark(#1d7a4f,#5fd39a);--warn:light-dark(#a35f00,#f2b45a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.1;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--mute);font-weight:400}
+.note{border:1px solid var(--red);color:var(--ink);background:var(--panel);padding:10px 14px;border-radius:8px;font-size:14.5px;margin:16px 0 0;max-width:none}
+.note b{color:var(--red)}
+.paper{background-color:var(--bg);background-image:linear-gradient(var(--g1) 1px,transparent 1px),linear-gradient(90deg,var(--g1) 1px,transparent 1px);background-size:8px 8px}
+.fig{position:relative;height:clamp(300px,38vw,440px);margin-top:22px;direction:ltr;border-block:1px solid var(--g2)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"IBM Plex Sans Arabic",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:18px}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs b{display:block;font-size:clamp(24px,3vw,30px);font-weight:500;direction:ltr;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs span{font-size:13.5px;color:var(--mute)}
+.cap{font-size:13.5px;color:var(--mute);margin-top:8px}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:20px;counter-reset:s}
+.st{position:relative;padding:16px 14px 6px;border-top:4px solid var(--red)}
+.st::before{content:"";position:absolute;top:-10px;inset-inline-start:10px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--red)}
+.st p{font-size:14.5px;color:var(--mute);margin:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);margin-top:20px;align-items:start}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px}
+.bar{height:14px;background:var(--g1);border-radius:3px;overflow:hidden;direction:ltr}
+.bar i{display:block;height:100%;background:var(--red)}
+.row b{font-weight:500;direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--mute);text-align:start;padding:6px 8px;border-bottom:2px solid var(--ink);font-size:13.5px}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}
+td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .mini{display:inline-block;width:56px;height:8px;background:var(--g1);border-radius:2px;vertical-align:middle;margin-left:6px;overflow:hidden}
+td .mini i{display:block;height:100%;background:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 12px}
+.tabs button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--g2);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+.tabs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.viewer{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.viewer iframe{display:block;width:100%;height:min(1100px,85vh);border:0}
+.vcap{font-size:14.5px;color:var(--mute);margin:0 0 10px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px);margin-top:16px}
+ul{margin:0;padding-inline-start:1.2em}
+li{margin-bottom:6px}
+ol.refs{font-size:13.5px;direction:ltr;text-align:left;padding-left:1.4em;color:var(--mute)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;direction:ltr;text-align:left;font-size:14px;overflow-x:auto}
+footer{border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+@media(max-width:820px){.route{grid-template-columns:minmax(0,1fr)}.st{border-top:0;border-inline-start:4px solid var(--red);padding:4px 18px 14px}.st::before{top:2px;inset-inline-start:-10px}.grid2,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}td .mini{display:none}.row{grid-template-columns:7em minmax(0,1fr) 3em}}
+@media(prefers-reduced-motion:no-preference){.trace{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s ease-out .2s forwards}@keyframes draw{to{stroke-dashoffset:0}}}
+</style>
+</head>
+<body>
+<header class="band paper">
+<div class="wrap">
+<h1>قارئ تخطيط القلب الرقمي</h1>
+<p class="lead">يقرأ ملف التخطيط من الجهاز، يقيس الفترات، يطبّق معايير الإرشادات الطبية، ويكتب تقريرًا مع مرجع لكل حكم ليراجعه الطبيب ويعتمده.</p>
+<p class="note"><b>نموذج أولي للبحث فقط.</b> ليس جهازًا طبيًا معتمدًا ولا يُستخدم لتشخيص المرضى. كل تقرير اقتراح آلي يحتاج مراجعة طبيب.</p>
+<div class="fig" id="beat" role="img" aria-label="نبضة قلب حقيقية من القطب II مع فترات PR وQRS وQT المقاسة"><svg id="beatsvg"></svg></div>
+<div class="figs" id="figs"></div>
+<p class="cap">نبضة وسيطة حقيقية (القطب II) من تخطيط طبيعي في قاعدة بيانات PTB-XL، والأرقام هي ما قاسته الأداة نفسها.</p>
+</div>
+</header>
+
+<section class="band">
+<div class="wrap">
+<h2>من الملف إلى التقرير في خمس محطات</h2>
+<p>كل خطوة قابلة للتفسير: الطبيب يرى الرقم الذي بُني عليه كل حكم، والمعيار، والمرجع.</p>
+<div class="route" id="route"></div>
+</div>
+</section>
+
+<section class="band paper">
+<div class="wrap">
+<h2>تطابق قوي في القياسات، ودقة متفاوتة في التشخيص</h2>
+<p>اختُبرت الأداة على 295 تخطيطًا من PTB-XL لم تُستخدم أثناء ضبط القواعد. القياسات قورنت ببرنامج GE 12SL المستخدم في المستشفيات، والتشخيص بتشخيص أطباء القلب.</p>
+<div class="grid2">
+<div>
+<h3>القياسات ضمن الهامش المقبول</h3>
+<div class="rows" id="meas"></div>
+<p class="cap">الهوامش: النبض ±3/دقيقة، PR ±20، QRS ±12، QT ±20 ms، المحور ±15°. قياس QT هو نقطة الضعف الأوضح.</p>
+</div>
+<div>
+<h3>التشخيص مقابل أطباء القلب</h3>
+<div class="scroll"><table id="dx"><thead><tr><th>التشخيص</th><th>الحساسية</th><th>النوعية</th><th>PPV</th></tr></thead><tbody></tbody></table></div>
+<p class="cap">العيّنة مختارة بنسب متقاربة من كل تشخيص، فقيم PPV لا تمثّل انتشار الحالات في الواقع. بعض "الأخطاء" في البطء الجيبي والإحصار الأول تخطيطات تستوفي المعيار فعلًا لكن لم يُكتب لها التشخيص في البيانات.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="examples">
+<div class="wrap">
+<h2>تقارير نموذجية</h2>
+<p>خمس تقارير أنتجتها الأداة من تخطيطات حقيقية في PTB-XL، كما يراها الطبيب.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<p class="vcap" id="vcap"></p>
+<div class="viewer"><iframe id="frame" title="تقرير نموذجي" loading="lazy"></iframe></div>
+</div>
+</section>
+
+<section class="band paper">
+<div class="wrap">
+<h2>ما لا تفعله الأداة بعد، وما التالي</h2>
+<div class="cols">
+<div>
+<h3>حدود معروفة</h3>
+<ul>
+<li>لا تقيّم الاحتشاء القديم (موجات Q)، ولا تغيّرات ST-T غير النوعية، ولا إحصار الدرجة الثانية والثالثة، ولا الرفرفة الأذينية أو أجهزة التنظيم.</li>
+<li>قياس QT أقل دقة، لذلك يُعلَّم QT المطوّل غالبًا "يحتاج مراجعة".</li>
+<li>قراءة ملفات HL7 aECG و GE MUSE مكتوبة حسب المواصفات ولم تُجرَّب بعد على ملف من جهاز حقيقي.</li>
+<li>المعايير مطبّقة بتقريب لبعض تفاصيل الشكل (مثل التثلّم في LBBB).</li>
+</ul>
+</div>
+<div>
+<h3>الخطوات القادمة</h3>
+<ul>
+<li>اختبار الأداة على ملفات من أجهزة المستشفى مع تشخيص الطبيب.</li>
+<li>إضافة نموذج تعلّم عميق مدرَّب على PTB-XL كاملة بجانب القواعد، لرفع دقة LAFB و LVH.</li>
+<li>تجربة مع أطباء يراجعون التقارير ويقيّمونها.</li>
+<li>المسار التنظيمي كجهاز طبي برمجي (SaMD) إذا كانت النتائج قوية.</li>
+</ul>
+</div>
+</div>
+<h3 style="margin-top:28px">التشغيل</h3>
+<pre>pip install -r requirements.txt
+python run.py path/to/ecg.xml --age 54 --sex F -o report.html</pre>
+<h3 style="margin-top:28px">المراجع والبيانات</h3>
+<ol class="refs" id="refs"></ol>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">نموذج أولي للبحث والتعليم. البيانات من PTB-XL و PTB-XL+ على PhysioNet (رخصة CC BY 4.0).</div></footer>
+
+<script>
+{
+const B={fs:250,y:[-0.039,-0.039,-0.038,-0.039,-0.041,-0.039,-0.038,-0.037,-0.038,-0.039,-0.039,-0.038,-0.038,-0.038,-0.038,-0.04,-0.04,-0.042,-0.04,-0.037,-0.036,-0.033,-0.034,-0.036,-0.036,-0.034,-0.033,-0.031,-0.03,-0.031,-0.03,-0.03,-0.032,-0.03,-0.031,-0.033,-0.034,-0.035,-0.035,-0.035,-0.032,-0.033,-0.033,-0.032,-0.028,-0.023,-0.015,-0.0,0.019,0.039,0.051,0.058,0.056,0.058,0.069,0.085,0.1,0.109,0.115,0.111,0.105,0.098,0.085,0.068,0.053,0.043,0.029,0.017,0.0,-0.017,-0.03,-0.038,-0.048,-0.052,-0.056,-0.057,-0.065,-0.07,-0.07,-0.073,-0.078,-0.079,-0.083,-0.086,-0.086,-0.083,-0.084,-0.084,-0.087,-0.08,-0.057,-0.019,0.038,0.103,0.18,0.264,0.346,0.413,0.454,0.424,0.31,0.143,-0.024,-0.167,-0.257,-0.286,-0.264,-0.22,-0.175,-0.14,-0.117,-0.102,-0.089,-0.081,-0.078,-0.073,-0.071,-0.069,-0.067,-0.067,-0.065,-0.063,-0.063,-0.06,-0.058,-0.056,-0.056,-0.057,-0.063,-0.06,-0.058,-0.055,-0.055,-0.052,-0.05,-0.047,-0.047,-0.047,-0.046,-0.04,-0.037,-0.035,-0.033,-0.031,-0.028,-0.026,-0.021,-0.015,-0.008,-0.006,0.0,0.006,0.011,0.015,0.024,0.032,0.038,0.048,0.054,0.062,0.073,0.081,0.093,0.103,0.109,0.113,0.122,0.13,0.141,0.15,0.151,0.154,0.155,0.154,0.156,0.153,0.144,0.137,0.125,0.109,0.095,0.08,0.065,0.053,0.04,0.029,0.015,0.003,-0.004,-0.014,-0.018,-0.017,-0.018,-0.021,-0.023,-0.024,-0.024,-0.025,-0.025,-0.028,-0.037,-0.04,-0.039,-0.042,-0.041,-0.043,-0.042,-0.037,-0.036,-0.036,-0.037,-0.037,-0.038,-0.038,-0.041,-0.04,-0.038,-0.038,-0.039,-0.039,-0.039,-0.038,-0.038,-0.036,-0.034,-0.034,-0.037,-0.037,-0.037,-0.035,-0.031,-0.031,-0.031,-0.031,-0.03,-0.028,-0.03,-0.025,-0.024,-0.03,-0.029,-0.033,-0.034,-0.033,-0.03,-0.027,-0.027,-0.033,-0.038,-0.032],p_on:44,qrs_on:88,qrs_off:113,t_end:192,hr:73,pr:176,qrs:100,qt:416,qtc:444,axis:60};
+
+const figs=[["73","نبض القلب /دقيقة"],[B.pr+" ms","PR"],[B.qrs+" ms","QRS"],[B.qt+" ms","QT"],[B.qtc+" ms","QTc (Framingham)"],[B.axis+"°","المحور"]];
+document.getElementById("figs").innerHTML=figs.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join("");
+
+const s=document.getElementById("beatsvg");
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const top=W<520?92:104,bot=18,lo=-0.35,hi=0.55,n=B.y.length;
+  const X=i=>(i/(n-1))*W, Y=v=>top+(hi-v)/(hi-lo)*(H-top-bot);
+  let g="";
+  for(let t=0;t<=1.0001;t+=0.04){const x=X(t*B.fs);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="var(--${Math.round(t/0.04)%5?'g1':'g2'})"/>`}
+  for(let v=-1;v<=1.0001;v+=0.1){const y=Y(v);if(y<0||y>H)continue;g+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--${Math.round(v/0.1)%5?'g1':'g2'})"/>`}
+  const d=B.y.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join("");
+  const br=(a,b,row,label)=>{const x1=X(a),x2=X(b),y=14+row*(W<520?26:30);
+    return `<line x1="${x1}" x2="${x1}" y1="${y-6}" y2="${Y(B.y[a])}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".45"/>
+    <line x1="${x2}" x2="${x2}" y1="${y-6}" y2="${Y(B.y[b])}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".45"/>
+    <path d="M${x1} ${y-6}V${y}H${x2}V${y-6}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>
+    <text x="${(x1+x2)/2}" y="${y+16}" text-anchor="middle" font-size="${W<520?13:14}" font-weight="500" fill="var(--ink)">${label}</text>`};
+  const wave=(i,t)=>`<text x="${X(i)}" y="${Y(B.y[i])+(t==='Q'||t==='S'?20:-10)}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--red)">${t}</text>`;
+  const ypk=B.y.indexOf(Math.max(...B.y)),spk=B.y.indexOf(Math.min(...B.y));
+  const ppk=50+B.y.slice(50,70).indexOf(Math.max(...B.y.slice(50,70)));
+  const tpk=150+B.y.slice(150,200).indexOf(Math.max(...B.y.slice(150,200)));
+  s.innerHTML=`${g}${br(B.p_on,B.qrs_on,0,"PR "+B.pr+" ms")}${br(B.qrs_on,B.qrs_off,1,"QRS "+B.qrs+" ms")}${br(B.qrs_on,B.t_end,2,"QT "+B.qt+" ms")}
+  <path class="trace" d="${d}" fill="none" stroke="var(--red)" stroke-width="${W<520?2:2.6}" stroke-linejoin="round" stroke-linecap="round"/>
+  ${wave(ppk,"P")}${wave(ypk,"R")}${wave(spk,"S")}${wave(tpk,"T")}`;
+  const p=s.querySelector(".trace");if(p)p.style.setProperty("--len",Math.ceil(p.getTotalLength()));
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const steps=[["قراءة الملف","WFDB و HL7 aECG و GE MUSE، وتوحيدها إلى 12 قطبًا بالمِلّي فولت."],["تنظيف الإشارة وفحص جودتها","إزالة الضجيج وانحراف الخط القاعدي، وتنبيه عند قطب مفصول أو مشبّع."],["القياسات","نبضة وسيطة من النبضات السائدة، ثم PR و QRS و QT/QTc والمحور والسعات و ST."],["معايير الإرشادات","كل حكم مربوط بمعيار منشور: AHA/ACC/HRS و ESC والتعريف العالمي للاحتشاء."],["التقرير ومراجعة الطبيب","يستوفي المعيار أو حدّي، تنبيه عاجل لـ STEMI، نقاط المراجعة، ومكان للتوقيع."]];
+document.getElementById("route").innerHTML=steps.map(([t,d])=>`<div class="st"><h3>${t}</h3><p>${d}</p></div>`).join("");
+
+const meas=[["نبض القلب",95],["PR",93],["QRS",89],["المحور",86],["QT",53]];
+document.getElementById("meas").innerHTML=meas.map(([l,v])=>`<div class="row"><span>${l}</span><div class="bar"><i style="width:${v}%"></i></div><b>${v}%</b></div>`).join("");
+
+const dx=[["LBBB — إحصار الحزمة اليسرى",91,97,82],["بطء جيبي",90,93,61],["RBBB — إحصار الحزمة اليمنى",80,98,88],["رجفان أذيني",80,95,72],["تسرّع جيبي",79,98,86],["تخطيط طبيعي",67,83,62],["LVH — تضخم البطين الأيسر",62,94,62],["QT مطوّل",58,86,15],["إحصار أذيني بطيني درجة أولى",42,90,40],["LAFB",37,98,76]];
+const cell=v=>`<td class="n">${v}%<span class="mini"><i style="width:${v}%"></i></span></td>`;
+document.querySelector("#dx tbody").innerHTML=dx.map(([n,a,b,c])=>`<tr><td>${n}</td>${cell(a)}${cell(b)}<td class="n">${c}%</td></tr>`).join("");
+
+const ex=[["01_normal","تخطيط طبيعي","إيقاع جيبي دون أي معيار مرضي، ويوافق تشخيص أطباء القلب (NORM)."],["02_af","رجفان أذيني + LBBB","يوافق تشخيص الأطباء: رجفان أذيني مع إحصار الحزمة اليسرى."],["03_lbbb","إحصار الحزمة اليسرى","يوافق تشخيص الأطباء، ويذكّر بأن معايير ST لا تُطبّق مع LBBB."],["04_rbbb","إحصار الحزمة اليمنى","التشخيص صحيح، لكن الأداة لم تتعرف على الإيقاع الجيبي وطلبت مراجعته."],["05_st_elevation","تنبيه ارتفاع ST","تضخم البطين الأيسر مع ارتفاع ST في V1–V2، فيظهر تنبيه عاجل مع التذكير بالمحاكيات مثل LVH."]];
+const tabs=document.getElementById("tabs"),frame=document.getElementById("frame"),vcap=document.getElementById("vcap");
+tabs.innerHTML=ex.map(([id,t],i)=>`<button role="tab" id="tab-${id}" aria-selected="${i?'false':'true'}" data-i="${i}">${t}</button>`).join("");
+const show=i=>{frame.src="reports/"+ex[i][0]+".html";vcap.textContent=ex[i][2];tabs.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-selected",j===i?"true":"false"))};
+tabs.addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)});
+tabs.addEventListener("keydown",e=>{const bs=[...tabs.querySelectorAll("button")],k=bs.indexOf(document.activeElement);if(k<0)return;let j=null;if(e.key==="ArrowLeft")j=(k+1)%bs.length;if(e.key==="ArrowRight")j=(k-1+bs.length)%bs.length;if(j!==null){bs[j].focus();show(j);e.preventDefault()}});
+show(0);
+
+const refs=["Kligfield P, et al. Recommendations for the standardization and interpretation of the ECG, Part I. Circulation 2007;115:1306-24.","Mason JW, et al. Part II: ECG diagnostic statement list. Circulation 2007;115:1325-32.","Surawicz B, et al. Part III: Intraventricular conduction disturbances. Circulation 2009;119:e235-40.","Rautaharju PM, et al. Part IV: ST segment, T and U waves, and the QT interval. Circulation 2009;119:e241-50.","Hancock EW, et al. Part V: ECG changes associated with cardiac chamber hypertrophy. Circulation 2009;119:e251-61.","Thygesen K, et al. Fourth Universal Definition of Myocardial Infarction. Circulation 2018;138:e618-51.","Joglar JA, et al. 2023 ACC/AHA/ACCP/HRS Guideline for Atrial Fibrillation. Circulation 2024;149:e1-156.","Kusumoto FM, et al. 2018 ACC/AHA/HRS Guideline on Bradycardia and Cardiac Conduction Delay. Circulation 2019;140:e382-482.","Zeppenfeld K, et al. 2022 ESC Guidelines on ventricular arrhythmias and sudden cardiac death. Eur Heart J 2022;43:3997-4126.","Wagner P, et al. PTB-XL, a large publicly available ECG dataset. Sci Data 2020;7:154.","Strodthoff N, et al. PTB-XL+, a comprehensive ECG feature dataset. Sci Data 2023;10:279."];
+document.getElementById("refs").innerHTML=refs.map(r=>`<li>${r}</li>`).join("");
+}
+</script>
+</body>
+</html>
