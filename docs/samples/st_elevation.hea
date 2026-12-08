@@ -1,0 +1,13 @@
+st_elevation 12 500 5000
+st_elevation.dat 16 1000.0(0)/mV 16 0 -485 8557 0 I
+st_elevation.dat 16 1000.0(0)/mV 16 0 -25 63819 0 II
+st_elevation.dat 16 1000.0(0)/mV 16 0 460 55247 0 III
+st_elevation.dat 16 1000.0(0)/mV 16 0 255 29419 0 AVR
+st_elevation.dat 16 1000.0(0)/mV 16 0 -472 43247 0 AVL
+st_elevation.dat 16 1000.0(0)/mV 16 0 217 60060 0 AVF
+st_elevation.dat 16 1000.0(0)/mV 16 0 1110 63259 0 V1
+st_elevation.dat 16 1000.0(0)/mV 16 0 1190 40862 0 V2
+st_elevation.dat 16 1000.0(0)/mV 16 0 -760 10267 0 V3
+st_elevation.dat 16 1000.0(0)/mV 16 0 1685 298 0 V4
+st_elevation.dat 16 1000.0(0)/mV 16 0 550 50311 0 V5
+st_elevation.dat 16 1000.0(0)/mV 16 0 20 31036 0 V6

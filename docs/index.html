@@ -29,6 +29,8 @@ p{margin:0 0 12px;max-width:68ch}
 .lead{font-size:18px;color:var(--mute);font-weight:400}
 .note{border:1px solid var(--red);color:var(--ink);background:var(--panel);padding:10px 14px;border-radius:8px;font-size:14.5px;margin:16px 0 0;max-width:none}
 .note b{color:var(--red)}
+.cta{display:inline-flex;align-items:center;gap:10px;margin-top:16px;min-height:50px;padding:10px 24px;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+.cta:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .paper{background-color:var(--bg);background-image:linear-gradient(var(--g1) 1px,transparent 1px),linear-gradient(90deg,var(--g1) 1px,transparent 1px);background-size:8px 8px}
 .fig{position:relative;height:clamp(300px,38vw,440px);margin-top:22px;direction:ltr;border-block:1px solid var(--g2)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -79,6 +81,7 @@ footer{border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
 <h1>قارئ تخطيط القلب الرقمي</h1>
 <p class="lead">يقرأ ملف التخطيط من الجهاز، يقيس الفترات، يطبّق معايير الإرشادات الطبية، ويكتب تقريرًا مع مرجع لكل حكم ليراجعه الطبيب ويعتمده.</p>
 <p class="note"><b>نموذج أولي للبحث فقط.</b> ليس جهازًا طبيًا معتمدًا ولا يُستخدم لتشخيص المرضى. كل تقرير اقتراح آلي يحتاج مراجعة طبيب.</p>
+<a class="cta" href="tool.html">جرّب الأداة الآن: ارفع ملف تخطيط ←</a>
 <div class="fig" id="beat" role="img" aria-label="نبضة قلب حقيقية من القطب II مع فترات PR وQRS وQT المقاسة"><svg id="beatsvg"></svg></div>
 <div class="figs" id="figs"></div>
 <p class="cap">نبضة وسيطة حقيقية (القطب II) من تخطيط طبيعي في قاعدة بيانات PTB-XL، والأرقام هي ما قاسته الأداة نفسها.</p>
@@ -115,7 +118,7 @@ footer{border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
 <section class="band" id="examples">
 <div class="wrap">
 <h2>تقارير نموذجية</h2>
-<p>خمس تقارير أنتجتها الأداة من تخطيطات حقيقية في PTB-XL، كما يراها الطبيب.</p>
+<p>خمس تقارير أنتجتها الأداة من تخطيطات حقيقية في PTB-XL، كما يراها الطبيب. <a href="tool.html">جرّبها على ملفك.</a></p>
 <div class="tabs" role="tablist" id="tabs"></div>
 <p class="vcap" id="vcap"></p>
 <div class="viewer"><iframe id="frame" title="تقرير نموذجي" loading="lazy"></iframe></div>
@@ -146,6 +149,7 @@ footer{border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
 </div>
 </div>
 <h3 style="margin-top:28px">التشغيل</h3>
+<p>من المتصفح: <a href="tool.html">صفحة الأداة</a>. أو على الكمبيوتر:</p>
 <pre>pip install -r requirements.txt
 python run.py path/to/ecg.xml --age 54 --sex F -o report.html</pre>
 <h3 style="margin-top:28px">المراجع والبيانات</h3>

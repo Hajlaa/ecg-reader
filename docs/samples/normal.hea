@@ -1,0 +1,13 @@
+normal 12 500 5000
+normal.dat 16 1000.0(0)/mV 16 0 15 8808 0 I
+normal.dat 16 1000.0(0)/mV 16 0 -50 29523 0 II
+normal.dat 16 1000.0(0)/mV 16 0 -65 20725 0 III
+normal.dat 16 1000.0(0)/mV 16 0 18 13908 0 AVR
+normal.dat 16 1000.0(0)/mV 16 0 40 27233 0 AVL
+normal.dat 16 1000.0(0)/mV 16 0 -57 25399 0 AVF
+normal.dat 16 1000.0(0)/mV 16 0 25 27339 0 V1
+normal.dat 16 1000.0(0)/mV 16 0 -60 727 0 V2
+normal.dat 16 1000.0(0)/mV 16 0 -70 18684 0 V3
+normal.dat 16 1000.0(0)/mV 16 0 -65 23697 0 V4
+normal.dat 16 1000.0(0)/mV 16 0 -55 2612 0 V5
+normal.dat 16 1000.0(0)/mV 16 0 -75 53805 0 V6

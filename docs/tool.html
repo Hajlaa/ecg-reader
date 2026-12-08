@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قراءة تخطيط القلب</title>
+<meta name="claude:search" content="Web tool that reads a digital 12-lead ECG file in the browser and produces a draft report with measurements, guideline-based findings and references, for physician review. Files never leave the device. Research prototype, Arabic, right-to-left.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<style>
+/* VOICE clinical tool, calm and exact
+   IDEA an ECG cart's input tray: drop the recording, read the strip
+   PICTURE the report itself, full width, once read
+   COLOUR white paper, near-black ink, ECG red #d7263d, grid pinks
+   TYPE IBM Plex Sans Arabic
+   LAYOUT title, form row (file, age, sex, read), status line, report below; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#161012);--ink:light-dark(#1b1416,#f3ecee);--mute:light-dark(#6b5d61,#b7a7ac);--red:light-dark(#d7263d,#ff5a6e);--g1:light-dark(#fbe3e6,#2a1a1e);--g2:light-dark(#f1b6be,#4a2a31);--panel:light-dark(#fff6f7,#1f1619);--line:light-dark(#efd3d7,#3a272c);--ok:light-dark(#1d7a4f,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.paper{background-image:linear-gradient(var(--g1) 1px,transparent 1px),linear-gradient(90deg,var(--g1) 1px,transparent 1px);background-size:8px 8px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:15px}
+nav a{color:var(--ink)}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.1;margin:14px 0 8px;text-wrap:balance}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--mute);font-size:17px}
+.note{border:1px solid var(--red);background:var(--panel);padding:10px 14px;border-radius:8px;font-size:14.5px;max-width:none;margin-top:14px}
+.note b{color:var(--red)}
+form{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.8fr) minmax(0,.9fr) auto;gap:14px;align-items:end;margin-top:20px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+input[type=number],select{width:100%;font:inherit;font-size:16px;min-height:46px;padding:8px 12px;border:1px solid var(--g2);border-radius:8px;background:var(--bg);color:var(--ink)}
+.drop{display:flex;align-items:center;gap:12px;min-height:46px;padding:8px 12px;border:2px dashed var(--g2);border-radius:8px;cursor:pointer;background:var(--panel)}
+.drop.over{border-color:var(--red)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop b{flex:none;background:var(--ink);color:var(--bg);border-radius:6px;padding:3px 10px;font-weight:500;font-size:14px}
+button{font:inherit;cursor:pointer}
+.go{min-height:46px;padding:8px 22px;border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:16px;white-space:nowrap}
+.go:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.samples{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14.5px;color:var(--mute)}
+.samples button{min-height:40px;padding:6px 14px;border:1px solid var(--g2);border-radius:999px;background:var(--bg);color:var(--ink);font-size:14.5px}
+.status{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px;min-height:28px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--g2);flex:none}
+.status.busy .dot{background:var(--red);animation:pulse 1s infinite}
+.status.ready .dot{background:var(--ok)}
+.status.err{color:var(--red)}
+.status.err .dot{background:var(--red)}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.status.busy .dot{animation:none}}
+.bar{height:6px;background:var(--g1);border-radius:3px;overflow:hidden;margin-top:6px;max-width:420px}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+details{font-size:13.5px;color:var(--mute);margin-top:6px}
+details pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.result{display:none;margin-top:4px}
+.result.on{display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.actions button{min-height:44px;padding:8px 16px;border:1px solid var(--g2);border-radius:8px;background:var(--bg);color:var(--ink)}
+.viewer{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.viewer iframe{display:block;width:100%;height:min(1400px,90vh);border:0}
+.help{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;font-size:15px}
+.help h3{font-size:16px;margin:0 0 4px}
+.help p{color:var(--mute);margin:0}
+footer{border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+@media(max-width:820px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.f-file,.go{grid-column:1/-1}.help{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band paper">
+<div class="wrap">
+<nav><a href="./">← عن المشروع ونتائج الدقة</a></nav>
+<h1>اقرأ تخطيط القلب</h1>
+<p class="lead">اختر ملف التخطيط الرقمي، وأدخل العمر والجنس، واحصل على تقرير بالقياسات والنتائج ومراجعها.</p>
+<p class="note"><b>للبحث والتعليم فقط — ليس للتشخيص.</b> التقرير اقتراح آلي يجب أن يراجعه طبيب. الملف يُقرأ داخل متصفحك ولا يُرسل إلى أي خادم.</p>
+
+<form id="form" novalidate>
+<div class="f-file">
+<label for="file">ملف التخطيط (XML، أو ملفا ‎.hea و‎.dat معًا)</label>
+<label class="drop" id="drop" for="file"><b>اختر ملفًا</b><span id="fname">أو اسحبه وأفلته هنا</span>
+<input id="file" type="file" multiple accept=".xml,.hea,.dat"></label>
+</div>
+<div><label for="age">العمر</label><input id="age" type="number" min="0" max="120" inputmode="numeric" placeholder="مثلًا 54"></div>
+<div><label for="sex">الجنس</label><select id="sex"><option value="">غير محدد</option><option value="M">ذكر</option><option value="F">أنثى</option></select></div>
+<button class="go" id="go" type="submit" disabled>اقرأ التخطيط</button>
+</form>
+<div class="samples">ليس لديك ملف؟ جرّب مثالًا حقيقيًا:
+<button type="button" data-s="normal" data-age="49" data-sex="F">تخطيط طبيعي</button>
+<button type="button" data-s="af_lbbb" data-age="73" data-sex="F">رجفان أذيني</button>
+<button type="button" data-s="st_elevation" data-age="37" data-sex="M">ارتفاع ST</button>
+</div>
+<div class="status busy" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="stext">جارٍ تجهيز الأداة في متصفحك… (أول مرة فقط، 20–40 ثانية)</span></div>
+<div class="bar" id="bar"><i id="barfill"></i></div>
+<details id="errd" hidden><summary>تفاصيل تقنية</summary><pre id="errt"></pre></details>
+</div>
+</header>
+
+<section class="band" id="out">
+<div class="wrap">
+<div class="result" id="result">
+<div class="actions"><button type="button" id="dl">تنزيل التقرير (HTML)</button><button type="button" id="pr">طباعة</button></div>
+<div class="viewer"><iframe id="frame" title="تقرير تخطيط القلب"></iframe></div>
+</div>
+<div class="help" id="help">
+<div><h3>الصيغ المدعومة</h3><p>WFDB (ملفا ‎.hea و‎.dat)، و HL7 aECG XML، و GE MUSE XML. صيغ XML لم تُجرَّب بعد على ملفات أجهزة حقيقية؛ إن ظهر خطأ فأرسل الملف بعد حذف بيانات المريض.</p></div>
+<div><h3>ما يقيسه</h3><p>النبض، PR، QRS، QT و QTc، المحور، السعات، و ST. ثم يطبّق معايير AHA/ACC/HRS و ESC والتعريف العالمي للاحتشاء، ويذكر المرجع لكل حكم.</p></div>
+<div><h3>ما لا يقيّمه بعد</h3><p>الاحتشاء القديم (Q)، تغيّرات ST-T غير النوعية، إحصار الدرجة الثانية والثالثة، الرفرفة الأذينية، وأجهزة التنظيم.</p></div>
+</div>
+</div>
+</section>
+<footer class="band"><div class="wrap">نموذج أولي للبحث. الأمثلة من قاعدة بيانات PTB-XL على PhysioNet (CC BY 4.0). <a href="https://github.com/Hajlaa/ecg-reader">الكود على GitHub</a></div></footer>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const st=$("status"),stext=$("stext"),fill=$("barfill"),go=$("go");
+let py=null,files=[],lastHtml="",lastName="report";
+const setStatus=(cls,msg,pct)=>{st.className="status "+cls;stext.textContent=msg;if(pct!=null){$("bar").hidden=false;fill.style.width=pct+"%"}else{$("bar").hidden=true}};
+const showErr=(msg,detail)=>{setStatus("err",msg);$("errd").hidden=!detail;$("errt").textContent=detail||""};
+
+const MODULES=["__init__.py","reader.py","measure.py","rules.py","report.py"];
+async function boot(){
+  try{
+    setStatus("busy","جارٍ تحميل Python في متصفحك… (أول مرة فقط، 20–40 ثانية)",10);
+    py=await loadPyodide();
+    setStatus("busy","جارٍ تحميل مكتبات الحساب والرسم…",40);
+    await py.loadPackage(["numpy","scipy","matplotlib"]);
+    setStatus("busy","جارٍ تحميل الأداة…",85);
+    py.FS.mkdirTree("/home/pyodide/ecg");
+    for(const m of MODULES){const r=await fetch("py/ecg/"+m);if(!r.ok)throw new Error("missing "+m);py.FS.writeFile("/home/pyodide/ecg/"+m,await r.text())}
+    await py.runPythonAsync(`
+import sys, warnings, shutil, os
+warnings.filterwarnings("ignore")
+sys.path.insert(0, "/home/pyodide")
+from ecg.reader import read_ecg
+from ecg.measure import measure
+from ecg.rules import interpret
+from ecg.report import render
+def run_ecg(path, age, sex):
+    e = read_ecg(path)
+    if age is not None: e.age = age
+    if sex: e.sex = sex
+    m = measure(e)
+    it = interpret(m, sex=e.sex, age=e.age)
+    return render(e, m, it)
+`);
+    setStatus("ready","الأداة جاهزة. اختر ملفًا أو جرّب مثالًا.",null);
+    go.disabled=false;
+  }catch(e){showErr("تعذّر تجهيز الأداة. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.",String(e))}
+}
+
+const pickFiles=list=>{files=[...list];$("fname").textContent=files.length?files.map(f=>f.name).join("، "):"أو اسحبه وأفلته هنا"};
+$("file").addEventListener("change",e=>pickFiles(e.target.files));
+const drop=$("drop");
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>pickFiles(e.dataTransfer.files));
+
+async function analyse(entries,label){
+  if(!py){showErr("الأداة لم تجهز بعد، انتظر لحظات.");return}
+  const names=entries.map(e=>e.name.toLowerCase());
+  const xml=entries.find(e=>e.name.toLowerCase().endsWith(".xml"));
+  const hea=entries.find(e=>e.name.toLowerCase().endsWith(".hea"));
+  if(!xml&&!hea){showErr("اختر ملف XML، أو ملفي ‎.hea و‎.dat معًا.");return}
+  if(hea&&!xml&&!names.some(n=>n.endsWith(".dat"))){showErr("ملف ‎.hea وحده لا يكفي: اختر معه ملف ‎.dat الذي يحمل الإشارة.");return}
+  go.disabled=true;setStatus("busy","جارٍ قراءة التخطيط…",null);
+  try{
+    const dir="/upload_"+Date.now();py.FS.mkdirTree(dir);
+    for(const e of entries)py.FS.writeFile(dir+"/"+e.name,e.data);
+    const main=dir+"/"+(xml||hea).name;
+    const ageV=$("age").value.trim(),age=ageV===""?null:Number(ageV);
+    const fn=py.globals.get("run_ecg");
+    lastHtml=await fn(main,age,$("sex").value||null);fn.destroy();
+    lastName=((xml||hea).name.replace(/\.[^.]+$/,"")||"ecg")+"_report";
+    $("frame").srcdoc=lastHtml;$("result").classList.add("on");$("help").hidden=true;
+    setStatus("ready","تمت القراءة: "+label+". راجع التقرير أدناه.",null);$("errd").hidden=true;
+    $("out").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  }catch(e){
+    const s=String(e);const last=s.trim().split("\n").pop();
+    showErr("تعذّرت قراءة الملف: "+(last.length<160?last:"صيغة غير مدعومة أو ملف تالف")+". إن كان من جهاز تخطيط فأرسله لنا بعد حذف بيانات المريض.",s);
+  }finally{go.disabled=false}
+}
+
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!files.length){showErr("اختر ملف التخطيط أولًا.");return}
+  const entries=await Promise.all(files.map(async f=>({name:f.name,data:new Uint8Array(await f.arrayBuffer())})));
+  analyse(entries,files.map(f=>f.name).join("، "));
+});
+
+document.querySelectorAll(".samples button").forEach(b=>b.addEventListener("click",async()=>{
+  const s=b.dataset.s;
+  try{
+    const [h,d]=await Promise.all([fetch("samples/"+s+".hea"),fetch("samples/"+s+".dat")]);
+    if(!h.ok||!d.ok)throw new Error("sample missing");
+    $("age").value=b.dataset.age;$("sex").value=b.dataset.sex;
+    analyse([{name:s+".hea",data:new Uint8Array(await h.arrayBuffer())},{name:s+".dat",data:new Uint8Array(await d.arrayBuffer())}],"مثال — "+b.textContent);
+  }catch(e){showErr("تعذّر تحميل المثال.",String(e))}
+}));
+
+$("dl").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lastHtml],{type:"text/html"}));a.download=lastName+".html";document.body.appendChild(a);a.click();a.remove()});
+$("pr").addEventListener("click",()=>{try{$("frame").contentWindow.print()}catch(_){}});
+
+boot();
+}
+</script>
+</body>
+</html>

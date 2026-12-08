@@ -1,6 +1,5 @@
-wfdb>=4.1
-neurokit2>=0.2
 numpy
 scipy
-pandas
 matplotlib
+# only for evaluate.py / compare_measurements.py
+pandas

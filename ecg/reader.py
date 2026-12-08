@@ -65,21 +65,53 @@ def _assemble(leads: dict[str, np.ndarray], fs: float, source: str) -> ECG:
     return ECG(sig, float(fs), source, notes=notes)
 
 
+def parse_wfdb(header: str, dat: bytes, name: str = "") -> ECG:
+    """Minimal WFDB reader (single .dat file, formats 16 and 212) -- no external package needed."""
+    lines = [l.strip() for l in header.splitlines() if l.strip() and not l.startswith("#")]
+    rec = lines[0].split()
+    n_sig, fs = int(rec[1]), float(rec[2].split("/")[0])
+    sigs = []
+    for l in lines[1:1 + n_sig]:
+        parts = l.split()
+        fmt = parts[1].split("x")[0].split(":")[0].split("+")[0]
+        gain_field = parts[2]
+        gain = float(gain_field.split("(")[0].split("/")[0]) or 200.0
+        unit = gain_field.split("/")[1] if "/" in gain_field else "mV"
+        baseline = float(gain_field.split("(")[1].split(")")[0]) if "(" in gain_field else float(parts[4]) if len(parts) > 4 else 0.0
+        sigs.append({"fmt": fmt, "gain": gain, "unit": unit, "baseline": baseline, "name": parts[-1]})
+    fmts = {g["fmt"] for g in sigs}
+    if fmts == {"16"}:
+        raw = np.frombuffer(dat, dtype="<i2")
+        raw = raw[: len(raw) // n_sig * n_sig].reshape(-1, n_sig).astype(float)
+    elif fmts == {"212"}:
+        b = np.frombuffer(dat, dtype=np.uint8)
+        b = b[: len(b) // 3 * 3].reshape(-1, 3).astype(np.int32)
+        s1 = b[:, 0] | ((b[:, 1] & 0x0F) << 8)
+        s2 = b[:, 2] | ((b[:, 1] & 0xF0) << 4)
+        flat = np.empty(len(b) * 2, dtype=np.int32)
+        flat[0::2], flat[1::2] = s1, s2
+        flat[flat > 2047] -= 4096
+        raw = flat[: len(flat) // n_sig * n_sig].reshape(-1, n_sig).astype(float)
+    else:
+        raise ValueError(f"WFDB format {fmts} is not supported yet (only 16 and 212)")
+    leads = {}
+    for i, g in enumerate(sigs):
+        key = _norm_lead(g["name"])
+        if key is None:
+            continue
+        scale = {"mv": 1.0, "uv": 1e-3, "v": 1e3}.get(g["unit"].lower(), 1.0)
+        leads[key] = (raw[:, i] - g["baseline"]) / g["gain"] * scale
+    return _assemble(leads, fs, name)
+
+
 def read_wfdb(path: str | Path) -> ECG:
-    import wfdb
     path = str(path)
     if path.endswith((".hea", ".dat")):
         path = path[:-4]
-    rec = wfdb.rdrecord(path)
-    leads = {}
-    for i, name in enumerate(rec.sig_name):
-        key = _norm_lead(name)
-        if key is None:
-            continue
-        unit = (rec.units[i] or "mV").lower()
-        scale = {"mv": 1.0, "uv": 1e-3, "µv": 1e-3, "v": 1e3}.get(unit, 1.0)
-        leads[key] = np.nan_to_num(rec.p_signal[:, i]) * scale
-    return _assemble(leads, rec.fs, Path(path).name)
+    header = Path(path + ".hea").read_text()
+    dat_name = header.splitlines()[1].split()[0]
+    dat = (Path(path).parent / dat_name).read_bytes()
+    return parse_wfdb(header, dat, Path(path).name)
 
 
 def read_hl7_aecg(path: str | Path) -> ECG:

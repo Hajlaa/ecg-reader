@@ -11,8 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-import neurokit2 as nk
-from scipy.signal import butter, filtfilt
+from scipy.signal import butter, filtfilt, find_peaks
 
 from .reader import ECG, LEADS
 
@@ -84,16 +83,33 @@ def lead_quality(raw: np.ndarray, fs: float) -> dict:
     return problems
 
 
+def _detect_qrs(x: np.ndarray, fs: float) -> np.ndarray:
+    """Pan-Tompkins style detector: 5-15 Hz band, squared slope, 150 ms integration, adaptive threshold."""
+    b, a = butter(2, [5 / (fs / 2), 15 / (fs / 2)], btype="band")
+    y = filtfilt(b, a, x)
+    e = np.gradient(y) ** 2
+    e = np.convolve(e, np.ones(int(0.15 * fs)) / int(0.15 * fs), mode="same")
+    ref = np.percentile(e, 98)
+    if ref <= 0:
+        return np.array([], int)
+    cand, _ = find_peaks(e, height=0.25 * ref, distance=int(0.25 * fs))
+    if len(cand) < 2:
+        return cand
+    # drop candidates much smaller than their neighbours (T waves, noise)
+    h = e[cand]
+    keep = h >= 0.35 * np.median(h)
+    cand = cand[keep]
+    # place each beat on the largest absolute deflection of the band-passed signal nearby
+    w = int(0.08 * fs)
+    return np.array([max(0, c - w) + int(np.argmax(np.abs(y[max(0, c - w):c + w]))) for c in cand], int)
+
+
 def _rpeaks(sig: np.ndarray, fs: float) -> np.ndarray:
-    # Use the lead with the clearest QRS among II, V5, I, V2
+    # Use the lead with the clearest QRS among II, V5, I, V2, V4
     best, best_peaks = -1, np.array([], int)
     for lead in ("II", "V5", "I", "V2", "V4"):
         x = sig[LI[lead]]
-        try:
-            _, info = nk.ecg_peaks(x, sampling_rate=int(fs), method="neurokit")
-            peaks = np.asarray(info["ECG_R_Peaks"], int)
-        except Exception:
-            continue
+        peaks = _detect_qrs(x, fs)
         if len(peaks) < 3:
             continue
         rr = np.diff(peaks) / fs
